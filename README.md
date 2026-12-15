@@ -17,7 +17,7 @@ Made for a Peugeot E-2008, but any Stellantis EV export in the same format shoul
 - **Trip list** with departure and arrival times, from/to, distance, driving time, kWh, km/kWh,
   average speed and battery %; a **details pane** with addresses, odometer, coordinates, a route link
   to OpenStreetMap and the raw export data.
-- **Filters**: period presets (Today, which also covers yesterday because the export lags, last 7 or 30 days, this or last month, this year) or your own dates, minimum distance, address search.
+- **Filters**: period presets (today, yesterday, last 7 or 30 days, this or last month, this year) or your own dates, minimum distance, address search.
 - **Summary cards** for the selection: trips, distance, energy, efficiency, driving time, average trip,
   estimated cost (enter your price per kWh) and the longest / best / worst trips.
 - **Summary by period** (day, week, month, year) and a **chart** of km/kWh per month.

@@ -5,7 +5,7 @@ using System.Runtime.CompilerServices;
 
 namespace EtripAnalyzer;
 
-public enum RangePreset { AllTime, Today, Last7Days, Last30Days, ThisMonth, LastMonth, ThisYear, Custom }
+public enum RangePreset { AllTime, Today, Yesterday, Last7Days, Last30Days, ThisMonth, LastMonth, ThisYear, Custom }
 
 public sealed class MainViewModel : INotifyPropertyChanged
 {
@@ -84,6 +84,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     [
         new(RangePreset.AllTime, "All time"),
         new(RangePreset.Today, "Today"),
+        new(RangePreset.Yesterday, "Yesterday"),
         new(RangePreset.Last7Days, "Last 7 days"),
         new(RangePreset.Last30Days, "Last 30 days"),
         new(RangePreset.ThisMonth, "This month"),
@@ -198,8 +199,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         var today = DateTime.Today;
         (DateTime? f, DateTime? t) = _preset switch
         {
-            // Yesterday and today: the MyPeugeot export usually lags a day behind, so today alone is often empty
-            RangePreset.Today => (today.AddDays(-1), today),
+            RangePreset.Today => (today, today),
+            RangePreset.Yesterday => (today.AddDays(-1), today.AddDays(-1)),
             RangePreset.Last7Days => (today.AddDays(-6), today),
             RangePreset.Last30Days => (today.AddDays(-29), today),
             RangePreset.ThisMonth => (new DateTime(today.Year, today.Month, 1), today),
