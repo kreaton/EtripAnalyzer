@@ -131,6 +131,10 @@ public sealed class TripDatabase
     {
         get
         {
+            // ETRIP_ANALYZER_DB points the app at another database, e.g. a demo copy for screenshots.
+            var overridePath = Environment.GetEnvironmentVariable("ETRIP_ANALYZER_DB");
+            if (!string.IsNullOrWhiteSpace(overridePath)) return System.IO.Path.GetFullPath(overridePath);
+
             var docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
             var path = System.IO.Path.Combine(docs, "EtripAnalyzer", "trips.db");
             // The app was called "E2008 Trips" at first: carry its database over once (the old copy is left in place).
