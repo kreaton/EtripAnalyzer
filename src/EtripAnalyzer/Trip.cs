@@ -122,13 +122,14 @@ public sealed class Trip
         return list;
     }
 
-    public string From => Describe(StartCity, StartAddress, StartLat, StartLon);
-    public string To => Describe(EndCity, EndAddress, EndLat, EndLon);
+    /// <summary>Full street address of the start, falling back to the city, then to coordinates.</summary>
+    public string From => Describe(StartAddress, StartCity, StartLat, StartLon);
+    public string To => Describe(EndAddress, EndCity, EndLat, EndLon);
 
-    static string Describe(string city, string address, double? lat, double? lon)
+    static string Describe(string address, string city, double? lat, double? lon)
     {
-        if (!string.IsNullOrWhiteSpace(city)) return city;
         if (!string.IsNullOrWhiteSpace(address)) return address.Trim();
-        return lat is { } la && lon is { } lo ? $"{la:0.0000}, {lo:0.0000}" : "–";
+        if (!string.IsNullOrWhiteSpace(city)) return city;
+        return lat is { } la && lon is { } lo ? FormattableString.Invariant($"{la:0.0000}, {lo:0.0000}") : "–";
     }
 }

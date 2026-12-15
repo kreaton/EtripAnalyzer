@@ -10,6 +10,12 @@
         <local:InverseBoolToVisibilityConverter x:Key="InvBoolVis" />
         <SolidColorBrush x:Key="WarnBg" Color="#FFFFF4E0" />
         <SolidColorBrush x:Key="WarnBorder" Color="#FFE8B04A" />
+        <!-- Long addresses end in "…" and show in full on hover -->
+        <Style x:Key="Address" TargetType="TextBlock">
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
+            <Setter Property="Margin" Value="2,0" />
+        </Style>
         <Style x:Key="RightMuted" TargetType="TextBlock" BasedOn="{StaticResource Right}">
             <Setter Property="Foreground" Value="#FFB45309" />
         </Style>
@@ -181,9 +187,9 @@
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Date" Binding="{Binding StartLocal, StringFormat={}{0:ddd dd-MM-yyyy}}" SortMemberPath="StartUtc" Width="115" />
                             <DataGridTextColumn Header="Start" Binding="{Binding StartLocal, StringFormat={}{0:HH:mm}}" SortMemberPath="StartUtc" Width="50" />
-                            <DataGridTextColumn Header="From" Binding="{Binding From}" Width="*" />
+                            <DataGridTextColumn Header="From" Binding="{Binding From}" Width="*" ElementStyle="{StaticResource Address}" />
                             <DataGridTextColumn Header="Arrival" Binding="{Binding EndLocal, StringFormat={}{0:HH:mm}, TargetNullValue=–}" SortMemberPath="EndUtc" Width="55" />
-                            <DataGridTextColumn Header="To" Binding="{Binding To}" Width="*" />
+                            <DataGridTextColumn Header="To" Binding="{Binding To}" Width="*" ElementStyle="{StaticResource Address}" />
                             <DataGridTextColumn Header="km" Binding="{Binding DistanceKm, StringFormat=N1}" ElementStyle="{StaticResource Right}" Width="60" />
                             <DataGridTextColumn Header="Time" Binding="{Binding DurationText}" SortMemberPath="TravelTimeSeconds" ElementStyle="{StaticResource Right}" Width="55" />
                             <DataGridTextColumn Header="kWh" Binding="{Binding EnergyText}" SortMemberPath="EffectiveEnergyWh" ElementStyle="{StaticResource Right}" Width="60" />
