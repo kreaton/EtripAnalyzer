@@ -56,4 +56,4 @@ The database is kept in `Documents\EtripAnalyzer\trips.db`.
 ## Licence
 
 MIT – see [LICENSE](LICENSE). Credits are in [CREDITS.md](CREDITS.md) and third-party components in
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); the app shows them under **About…**.
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); the app shows them under the ⓘ button.

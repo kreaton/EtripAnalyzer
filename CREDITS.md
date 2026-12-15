@@ -9,4 +9,4 @@
 
 Peugeot and MyPeugeot are trademarks of Stellantis. This project is not affiliated with or endorsed by Stellantis or Peugeot.
 
-The version, build time and these credits are also shown under **About…** in the app.
+The version, build time and these credits are also shown under the ⓘ button in the app.

@@ -34,6 +34,13 @@
 
         <!-- Toolbar and filters -->
         <Border DockPanel.Dock="Top" Background="White" BorderBrush="{StaticResource Border}" BorderThickness="0,0,0,1" Padding="10,8">
+            <DockPanel>
+            <!-- Circled i, as in the other kreaton apps -->
+            <Button DockPanel.Dock="Right" VerticalAlignment="Center" Click="About_Click" Cursor="Hand"
+                    Padding="5,1" Background="Transparent" BorderThickness="0"
+                    ToolTip="About Etrip Analyzer, and check for updates" AutomationProperties.Name="About">
+                <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE946;" FontSize="18" Foreground="#257DE0" />
+            </Button>
             <WrapPanel VerticalAlignment="Center">
                 <Button Content="Import…" Padding="10,3" Margin="0,0,6,0" Click="Import_Click"
                         ToolTip="Import a MyPeugeot trip export (*.myp) from any folder. You can also drop the file onto the window." />
@@ -51,14 +58,13 @@
                 <TextBox Text="{Binding MinKm, UpdateSourceTrigger=PropertyChanged, Delay=300}" Width="50" Margin="0,0,16,0" VerticalContentAlignment="Center" />
                 <TextBlock Text="Search address" VerticalAlignment="Center" Margin="0,0,6,0" />
                 <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" Width="180" VerticalContentAlignment="Center" Margin="0,0,16,0" />
-                <Button Content="About…" Padding="10,3" Margin="0,0,16,0" Click="About_Click"
-                        ToolTip="Version, updates and credits" />
                 <CheckBox IsChecked="{Binding HideErrors}" VerticalAlignment="Center" Margin="0,0,16,0"
                           ToolTip="Leave out trips with no or implausible energy figure, no position or no battery level. They are also left out of all totals.">
                     <TextBlock><Run Text="Hide trips with errors (" /><Run Text="{Binding ErrorCount, Mode=OneWay}" /><Run Text=")" /></TextBlock>
                 </CheckBox>
 
             </WrapPanel>
+            </DockPanel>
         </Border>
 
         <!-- Summary cards for the filtered range -->
