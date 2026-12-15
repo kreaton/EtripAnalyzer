@@ -1,0 +1,437 @@
+<Window x:Class="EtripAnalyzer.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:EtripAnalyzer"
+        Title="Etrip Analyzer" Icon="app.ico" Height="900" Width="1500" MinHeight="600" MinWidth="1000"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource PanelBg}"
+        FontFamily="Segoe UI" FontSize="13">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolVis" />
+        <local:InverseBoolToVisibilityConverter x:Key="InvBoolVis" />
+        <SolidColorBrush x:Key="WarnBg" Color="#FFFFF4E0" />
+        <SolidColorBrush x:Key="WarnBorder" Color="#FFE8B04A" />
+        <Style x:Key="RightMuted" TargetType="TextBlock" BasedOn="{StaticResource Right}">
+            <Setter Property="Foreground" Value="#FFB45309" />
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- Status bar -->
+        <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="{StaticResource Border}" BorderThickness="0,1,0,0" Padding="10,4">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource Muted}">
+                    <Run Text="VIN " /><Run Text="{Binding Vin, Mode=OneWay}" Foreground="Black" /><Run Text="     Database: " /><Hyperlink Click="OpenDbFolder_Click"><Run Text="{Binding DatabasePath, Mode=OneWay}" /></Hyperlink>
+                </TextBlock>
+                <TextBlock Text="{Binding Status}" />
+            </DockPanel>
+        </Border>
+
+        <!-- Toolbar and filters -->
+        <Border DockPanel.Dock="Top" Background="White" BorderBrush="{StaticResource Border}" BorderThickness="0,0,0,1" Padding="10,8">
+            <WrapPanel VerticalAlignment="Center">
+                <Button Content="Import .myp.json…" Padding="10,3" Margin="0,0,6,0" Click="Import_Click" />
+                <Button Content="Import newest export" Padding="10,3" Margin="0,0,16,0" Click="ImportDefault_Click"
+                        ToolTip="Imports the newest *.myp.json in your Downloads folder or one of its subfolders" />
+
+                <TextBlock Text="Period" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <ComboBox ItemsSource="{Binding Presets}" SelectedValue="{Binding Preset}" SelectedValuePath="Key" DisplayMemberPath="Value" Width="110" Margin="0,0,10,0" />
+                <TextBlock Text="From" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <DatePicker SelectedDate="{Binding FromDate}" Width="120" Margin="0,0,10,0" />
+                <TextBlock Text="To" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <DatePicker SelectedDate="{Binding ToDate}" Width="120" Margin="0,0,16,0" />
+
+                <TextBlock Text="Min km" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBox Text="{Binding MinKm, UpdateSourceTrigger=PropertyChanged, Delay=300}" Width="50" Margin="0,0,16,0" VerticalContentAlignment="Center" />
+                <TextBlock Text="Search address" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" Width="180" VerticalContentAlignment="Center" Margin="0,0,16,0" />
+                <CheckBox IsChecked="{Binding HideErrors}" VerticalAlignment="Center" Margin="0,0,16,0"
+                          ToolTip="Leave out trips with no or implausible energy figure, no position or no battery level. They are also left out of all totals.">
+                    <TextBlock><Run Text="Hide trips with errors (" /><Run Text="{Binding ErrorCount, Mode=OneWay}" /><Run Text=")" /></TextBlock>
+                </CheckBox>
+
+            </WrapPanel>
+        </Border>
+
+        <!-- Summary cards for the filtered range -->
+        <Border DockPanel.Dock="Top" Padding="10,10,2,2">
+            <WrapPanel>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="TRIPS" />
+                        <TextBlock Style="{StaticResource CardValue}" Text="{Binding Stats.Count, StringFormat=N0}" />
+                        <TextBlock Style="{StaticResource CardSub}">
+                            <Run Text="{Binding Stats.DrivingDays, Mode=OneWay}" /><Run Text=" driving days of " /><Run Text="{Binding Stats.SpanDays, Mode=OneWay}" />
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="DISTANCE" />
+                        <TextBlock Style="{StaticResource CardValue}" Text="{Binding Stats.TotalKm, StringFormat={}{0:N0} km}" />
+                        <TextBlock Style="{StaticResource CardSub}" Text="{Binding Stats.KmPerDay, StringFormat={}{0:N1} km per day, TargetNullValue=–}" />
+                        <TextBlock Style="{StaticResource CardSub}" Foreground="#FFB45309" Visibility="{Binding Stats.HasGaps, Converter={StaticResource BoolVis}}"
+                                   ToolTip="Odometer kilometres between trips that the car never logged as trips">
+                            <Run Text="+" /><Run Text="{Binding Stats.GapKm, Mode=OneWay, StringFormat={}{0:N1}}" /><Run Text=" km unrecorded (" /><Run Text="{Binding Stats.GapCount, Mode=OneWay}" /><Run Text=" gaps)" />
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="ENERGY REPORTED" />
+                        <TextBlock Style="{StaticResource CardValue}" Text="{Binding Stats.TotalKWh, StringFormat={}{0:N1} kWh}" />
+                        <TextBlock Style="{StaticResource CardSub}" Text="{Binding Stats.KWhPerDay, StringFormat={}{0:N2} kWh per day, TargetNullValue=–}" />
+                        <TextBlock Style="{StaticResource CardSub}" Foreground="#FFB45309" Visibility="{Binding Stats.HasEstimates, Converter={StaticResource BoolVis}}"
+                                   ToolTip="Reported energy plus battery-based estimates for trips without an energy figure and for unrecorded driving">
+                            <Run Text="~" /><Run Text="{Binding Stats.KWhInclEstimates, Mode=OneWay, StringFormat={}{0:N1}}" /><Run Text=" kWh incl. estimates" />
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Background="#FFEFF6FC">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="EFFICIENCY" />
+                        <TextBlock Style="{StaticResource CardValue}" Foreground="{StaticResource Accent}"
+                                   Text="{Binding Stats.KmPerKWh, StringFormat={}{0:N2} km/kWh, TargetNullValue=–}" />
+                        <TextBlock Style="{StaticResource CardSub}" Text="from trips with reported energy" />
+                        <TextBlock Style="{StaticResource CardSub}" Foreground="#FFB45309" Visibility="{Binding Stats.HasEstimates, Converter={StaticResource BoolVis}}">
+                            <Run Text="~" /><Run Text="{Binding Stats.KmPerKWhInclEstimates, Mode=OneWay, StringFormat={}{0:N2}, TargetNullValue=–}" /><Run Text=" km/kWh incl. estimates" />
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="DRIVING TIME" />
+                        <TextBlock Style="{StaticResource CardValue}" Text="{Binding Stats.TotalDurationText, StringFormat={}{0} h}" />
+                        <TextBlock Style="{StaticResource CardSub}" Text="{Binding Stats.AvgSpeedKmh, StringFormat={}{0:N1} km/h average, TargetNullValue=–}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="AVERAGE TRIP" />
+                        <TextBlock Style="{StaticResource CardValue}" Text="{Binding Stats.AvgTripKm, StringFormat={}{0:N1} km, TargetNullValue=–}" />
+                        <TextBlock Style="{StaticResource CardSub}">
+                            <Run Text="{Binding Stats.AvgTripMinutes, Mode=OneWay, StringFormat={}{0:N0} min, TargetNullValue=–}" /><Run Text="  ·  " /><Run Text="{Binding Stats.TripsPerDrivingDay, Mode=OneWay, StringFormat={}{0:N1} trips/driving day, TargetNullValue=–}" />
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="ESTIMATED COST" />
+                        <TextBlock Style="{StaticResource CardValue}" Text="{Binding EstimatedCost, StringFormat={}{0:N2}, TargetNullValue=–}" />
+                        <StackPanel Orientation="Horizontal">
+                            <TextBox Text="{Binding PricePerKWh, TargetNullValue='', UpdateSourceTrigger=PropertyChanged, Delay=400}" Width="55" FontSize="11" />
+                            <TextBlock Style="{StaticResource CardSub}" Text=" per kWh" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="HIGHLIGHTS" />
+                        <TextBlock FontSize="12">
+                            <Run Text="Longest: " Foreground="{StaticResource Muted}" />
+                            <Hyperlink Click="Reveal_Click" Tag="{Binding Stats.Longest}">
+                                <Run Text="{Binding Stats.Longest.DistanceKm, Mode=OneWay, StringFormat={}{0:N1} km}" />
+                                <Run Text="{Binding Stats.Longest.StartLocal, Mode=OneWay, StringFormat={}{0:d}}" />
+                            </Hyperlink>
+                        </TextBlock>
+                        <TextBlock FontSize="12">
+                            <Run Text="Best: " Foreground="{StaticResource Muted}" />
+                            <Hyperlink Click="Reveal_Click" Tag="{Binding Stats.MostEfficient}">
+                                <Run Text="{Binding Stats.MostEfficient.KmPerKWh, Mode=OneWay, StringFormat={}{0:N2} km/kWh}" />
+                                <Run Text="{Binding Stats.MostEfficient.StartLocal, Mode=OneWay, StringFormat={}{0:d}}" />
+                            </Hyperlink>
+                        </TextBlock>
+                        <TextBlock FontSize="12">
+                            <Run Text="Worst: " Foreground="{StaticResource Muted}" />
+                            <Hyperlink Click="Reveal_Click" Tag="{Binding Stats.LeastEfficient}">
+                                <Run Text="{Binding Stats.LeastEfficient.KmPerKWh, Mode=OneWay, StringFormat={}{0:N2} km/kWh}" />
+                                <Run Text="{Binding Stats.LeastEfficient.StartLocal, Mode=OneWay, StringFormat={}{0:d}}" />
+                            </Hyperlink>
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource CardSub}" Text="best/worst: trips of 5 km or more" />
+                    </StackPanel>
+                </Border>
+            </WrapPanel>
+        </Border>
+
+        <!-- Main area: lists on the left, details on the right -->
+        <Grid Margin="10,0,10,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="6" />
+                <ColumnDefinition Width="400" MinWidth="280" />
+            </Grid.ColumnDefinitions>
+
+            <TabControl Grid.Column="0" Background="White">
+                <TabItem>
+                    <TabItem.Header>
+                        <TextBlock><Run Text="Trips (" /><Run Text="{Binding Trips.Count, Mode=OneWay}" /><Run Text=")" /></TextBlock>
+                    </TabItem.Header>
+                    <DataGrid x:Name="TripGrid" ItemsSource="{Binding Trips}" SelectedItem="{Binding SelectedTrip}" BorderThickness="0">
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasGap}" Value="True">
+                                        <Setter Property="Background" Value="{StaticResource WarnBg}" />
+                                        <Setter Property="ToolTip" Value="Driving before this trip was not recorded (see the Gap column)" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.RowStyle>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Date" Binding="{Binding StartLocal, StringFormat={}{0:ddd dd-MM-yyyy}}" SortMemberPath="StartUtc" Width="115" />
+                            <DataGridTextColumn Header="Start" Binding="{Binding StartLocal, StringFormat={}{0:HH:mm}}" SortMemberPath="StartUtc" Width="50" />
+                            <DataGridTextColumn Header="From" Binding="{Binding From}" Width="*" />
+                            <DataGridTextColumn Header="Arrival" Binding="{Binding EndLocal, StringFormat={}{0:HH:mm}, TargetNullValue=–}" SortMemberPath="EndUtc" Width="55" />
+                            <DataGridTextColumn Header="To" Binding="{Binding To}" Width="*" />
+                            <DataGridTextColumn Header="km" Binding="{Binding DistanceKm, StringFormat=N1}" ElementStyle="{StaticResource Right}" Width="60" />
+                            <DataGridTextColumn Header="Time" Binding="{Binding DurationText}" SortMemberPath="TravelTimeSeconds" ElementStyle="{StaticResource Right}" Width="55" />
+                            <DataGridTextColumn Header="kWh" Binding="{Binding EnergyText}" SortMemberPath="EffectiveEnergyWh" ElementStyle="{StaticResource Right}" Width="60" />
+                            <DataGridTextColumn Header="km/kWh" Binding="{Binding KmPerKWhText}" SortMemberPath="EffectiveKmPerKWh" ElementStyle="{StaticResource Right}" Width="65" />
+                            <DataGridTextColumn Header="km/h" Binding="{Binding AvgSpeedKmh, StringFormat=N0, TargetNullValue=–}" ElementStyle="{StaticResource Right}" Width="50" />
+                            <DataGridTextColumn Header="Battery" Binding="{Binding BatteryLevel, StringFormat={}{0} %, TargetNullValue=–}" ElementStyle="{StaticResource Right}" Width="60" />
+                            <DataGridTextColumn Header="Gap km" Binding="{Binding GapText}" SortMemberPath="GapKmBefore" ElementStyle="{StaticResource RightMuted}" Width="60" />
+                            <DataGridTemplateColumn Header="Error" SortMemberPath="HasIssues" Width="45">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="⚠" Foreground="#FFC2410C" HorizontalAlignment="Center" FontFamily="Segoe UI Symbol"
+                                                   ToolTip="{Binding IssuesText}" Visibility="{Binding HasIssues, Converter={StaticResource BoolVis}}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </TabItem>
+
+                <TabItem Header="Summary by period">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6">
+                            <TextBlock Text="Group by" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <ComboBox ItemsSource="{Binding GroupPeriods}" SelectedItem="{Binding GroupBy}" Width="90" />
+                            <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource Muted}"
+                                       Text="Double-click a row to show only that period's trips." />
+                        </StackPanel>
+                        <DataGrid ItemsSource="{Binding Periods}" BorderThickness="0" MouseDoubleClick="PeriodGrid_DoubleClick">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Period" Binding="{Binding Label}" SortMemberPath="PeriodStart" Width="190" />
+                                <DataGridTextColumn Header="Trips" Binding="{Binding Stats.Count}" ElementStyle="{StaticResource Right}" Width="50" />
+                                <DataGridTemplateColumn Header="km" SortMemberPath="Stats.TotalKm" Width="130">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <Rectangle Fill="{StaticResource GreenLight}" RenderTransformOrigin="0,0.5" Margin="0,3">
+                                                    <Rectangle.RenderTransform><ScaleTransform ScaleX="{Binding DistanceBar}" /></Rectangle.RenderTransform>
+                                                </Rectangle>
+                                                <TextBlock Text="{Binding Stats.TotalKm, StringFormat=N1}" Style="{StaticResource Right}" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Gap km" Binding="{Binding Stats.GapKm, StringFormat=N1}" ElementStyle="{StaticResource RightMuted}" Width="60" />
+                                <DataGridTextColumn Header="kWh" Binding="{Binding Stats.TotalKWh, StringFormat=N1}" ElementStyle="{StaticResource Right}" Width="65" />
+                                <DataGridTextColumn Header="kWh incl. est." Binding="{Binding Stats.KWhInclEstimates, StringFormat=~{0:N1}}" ElementStyle="{StaticResource RightMuted}" Width="90" />
+                                <DataGridTemplateColumn Header="km/kWh" SortMemberPath="Stats.KmPerKWh" Width="130">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <Rectangle Fill="{StaticResource AccentLight}" RenderTransformOrigin="0,0.5" Margin="0,3">
+                                                    <Rectangle.RenderTransform><ScaleTransform ScaleX="{Binding EfficiencyBar}" /></Rectangle.RenderTransform>
+                                                </Rectangle>
+                                                <TextBlock Text="{Binding Stats.KmPerKWh, StringFormat=N2, TargetNullValue=–}" Style="{StaticResource Right}" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="km/kWh incl. est." Binding="{Binding Stats.KmPerKWhInclEstimates, StringFormat=~{0:N2}, TargetNullValue=–}" ElementStyle="{StaticResource RightMuted}" Width="110" />
+                                <DataGridTextColumn Header="Time (h)" Binding="{Binding Stats.TotalDurationText}" SortMemberPath="Stats.TotalDuration" ElementStyle="{StaticResource Right}" Width="65" />
+                                <DataGridTextColumn Header="km/h" Binding="{Binding Stats.AvgSpeedKmh, StringFormat=N0, TargetNullValue=–}" ElementStyle="{StaticResource Right}" Width="50" />
+                                <DataGridTextColumn Header="Avg trip km" Binding="{Binding Stats.AvgTripKm, StringFormat=N1, TargetNullValue=–}" ElementStyle="{StaticResource Right}" Width="80" />
+                                <DataGridTextColumn Header="Driving days" Binding="{Binding Stats.DrivingDays}" ElementStyle="{StaticResource Right}" Width="85" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </TabItem>
+
+                <TabItem Header="Chart">
+                    <DockPanel Background="White">
+                        <StackPanel DockPanel.Dock="Top" Margin="14,10,14,0">
+                            <TextBlock Text="Kilometres per kWh by month" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                                       Text="Trips with reported energy, following the period and filters above. Hover a column for its figures; the dashed line is the average for the whole selection." />
+                        </StackPanel>
+                        <local:MonthlyChart Rows="{Binding MonthlyRows}" Average="{Binding Stats.KmPerKWh}" Margin="6,10,6,6" />
+                    </DockPanel>
+                </TabItem>
+
+                <TabItem Header="All-time totals">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+                        <Grid DataContext="{Binding AllStats}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Style="{StaticResource Label}" Text="First trip" />
+                            <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding First, StringFormat={}{0:f}}" />
+                            <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Last trip" />
+                            <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding Last, StringFormat={}{0:f}}" />
+                            <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Trips" />
+                            <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Value}">
+                                <Run Text="{Binding Count, Mode=OneWay}" /><Run Text=" (" /><Run Text="{Binding TripsWithoutEnergy, Mode=OneWay}" /><Run Text=" without a usable energy figure)" />
+                            </TextBlock>
+                            <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="Distance" />
+                            <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding TotalKm, StringFormat={}{0:N1} km}" />
+                            <TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="Odometer" />
+                            <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource Value}">
+                                <Run Text="{Binding OdometerStart, Mode=OneWay, StringFormat={}{0:N1}}" /><Run Text=" → " /><Run Text="{Binding OdometerEnd, Mode=OneWay, StringFormat={}{0:N1} km}" />
+                            </TextBlock>
+                            <TextBlock Grid.Row="5" Style="{StaticResource Label}" Text="Energy used" />
+                            <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding TotalKWh, StringFormat={}{0:N1} kWh}" />
+                            <TextBlock Grid.Row="6" Style="{StaticResource Label}" Text="Efficiency" />
+                            <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource Value}">
+                                <Run Text="{Binding KmPerKWh, Mode=OneWay, StringFormat={}{0:N2} km/kWh}" />
+                            </TextBlock>
+                            <TextBlock Grid.Row="7" Style="{StaticResource Label}" Text="Driving time" />
+                            <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding TotalDurationText, StringFormat={}{0} h}" />
+                            <TextBlock Grid.Row="8" Style="{StaticResource Label}" Text="Average speed" />
+                            <TextBlock Grid.Row="8" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding AvgSpeedKmh, StringFormat={}{0:N1} km/h}" />
+                            <TextBlock Grid.Row="9" Style="{StaticResource Label}" Text="Per calendar day" />
+                            <TextBlock Grid.Row="9" Grid.Column="1" Style="{StaticResource Value}">
+                                <Run Text="{Binding KmPerDay, Mode=OneWay, StringFormat={}{0:N1} km}" /><Run Text="  ·  " /><Run Text="{Binding KWhPerDay, Mode=OneWay, StringFormat={}{0:N2} kWh}" /><Run Text="  over " /><Run Text="{Binding SpanDays, Mode=OneWay}" /><Run Text=" days" />
+                            </TextBlock>
+                            <TextBlock Grid.Row="10" Style="{StaticResource Label}" Text="Driving days" />
+                            <TextBlock Grid.Row="10" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding DrivingDays}" />
+                            <TextBlock Grid.Row="11" Style="{StaticResource Label}" Text="Unrecorded driving" />
+                            <TextBlock Grid.Row="11" Grid.Column="1" Style="{StaticResource Value}">
+                                <Run Text="{Binding GapKm, Mode=OneWay, StringFormat={}{0:N1} km}" /><Run Text=" in " /><Run Text="{Binding GapCount, Mode=OneWay}" /><Run Text=" gaps · odometer distance " /><Run Text="{Binding OdometerKm, Mode=OneWay, StringFormat={}{0:N1} km}" />
+                            </TextBlock>
+                            <TextBlock Grid.Row="12" Style="{StaticResource Label}" Text="Incl. estimates" />
+                            <TextBlock Grid.Row="12" Grid.Column="1" Style="{StaticResource Value}">
+                                <Run Text="{Binding KWhInclEstimates, Mode=OneWay, StringFormat=~{0:N1} kWh}" /><Run Text="  ·  " /><Run Text="{Binding KmPerKWhInclEstimates, Mode=OneWay, StringFormat=~{0:N2} km/kWh}" /><Run Text="  (" /><Run Text="{Binding EstimatedTrips, Mode=OneWay}" /><Run Text=" trips estimated)" />
+                            </TextBlock>
+                            <TextBlock Grid.Row="13" Style="{StaticResource Label}" Text="Battery" />
+                            <TextBlock Grid.Row="13" Grid.Column="1" Style="{StaticResource Value}" DataContext="{Binding DataContext.Calibration, RelativeSource={RelativeSource AncestorType=Window}}">
+                                <Run Text="{Binding KWhPerFullBattery, Mode=OneWay, StringFormat={}{0:N1} kWh per 100 %}" /><Run Text=" (calibrated from " /><Run Text="{Binding Samples, Mode=OneWay}" /><Run Text=" trips)" />
+                            </TextBlock>
+                            <TextBlock Grid.Row="14" Grid.ColumnSpan="2" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="{StaticResource Muted}"
+                                       Text="Efficiency is the distance of the trips that report energy divided by their total kWh, so trips without an energy figure do not lower it. Energy is what the car reports per trip (otherEnergyConsumption, in Wh); it excludes charging losses. Estimates (marked ~) come from the drop in battery % since the previous trip, at the kWh per 100 % worked out from trips that do report energy; they are skipped when the car was charged in between. Gaps are odometer kilometres between one trip's end and the next trip's start." />
+                        </Grid>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+
+            <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent" />
+
+            <!-- Details pane -->
+            <Border Grid.Column="2" Background="White" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="4">
+                <Grid>
+                    <TextBlock Text="Select a trip to see its details." Foreground="{StaticResource Muted}" Margin="14"
+                               Visibility="{Binding HasSelection, Converter={StaticResource InvBoolVis}}" />
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14,10" DataContext="{Binding SelectedTrip}"
+                                  Visibility="{Binding DataContext.HasSelection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolVis}}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource SectionHeader}" Text="{Binding StartLocal, StringFormat={}{0:dddd d MMMM yyyy}}" />
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <TextBlock Grid.Row="0" Style="{StaticResource Label}" Text="Departed" />
+                                <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding StartLocal, StringFormat={}{0:HH:mm:ss}}" />
+                                <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Arrived" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding EndLocal, StringFormat={}{0:HH:mm:ss}, TargetNullValue=–}" />
+                                <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Driving time" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding DurationText, StringFormat={}{0} h}" />
+                                <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="From" />
+                                <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding StartAddress, TargetNullValue=–}" />
+                                <TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="To" />
+                                <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding EndAddress, TargetNullValue=–}" />
+                                <TextBlock Grid.Row="5" Style="{StaticResource Label}" Text="Distance" />
+                                <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding DistanceKm, StringFormat={}{0:N1} km}" FontWeight="SemiBold" />
+                                <TextBlock Grid.Row="6" Style="{StaticResource Label}" Text="Odometer" />
+                                <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource Value}">
+                                    <Run Text="{Binding StartMileage, Mode=OneWay, StringFormat={}{0:N1}, TargetNullValue=–}" /><Run Text=" → " /><Run Text="{Binding EndMileage, Mode=OneWay, StringFormat={}{0:N1} km, TargetNullValue=–}" />
+                                </TextBlock>
+                                <TextBlock Grid.Row="7" Style="{StaticResource Label}" Text="Energy used" />
+                                <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding EnergyDetailText}" FontWeight="SemiBold" />
+                                <TextBlock Grid.Row="8" Style="{StaticResource Label}" Text="Efficiency" />
+                                <TextBlock Grid.Row="8" Grid.Column="1" Style="{StaticResource Value}" FontWeight="SemiBold" Foreground="{StaticResource Accent}">
+                                    <Run Text="{Binding KmPerKWhDetailText, Mode=OneWay}" />
+                                </TextBlock>
+                                <TextBlock Grid.Row="9" Style="{StaticResource Label}" Text="Average speed" />
+                                <TextBlock Grid.Row="9" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding AvgSpeedKmh, StringFormat={}{0:N1} km/h, TargetNullValue=–}" />
+                                <TextBlock Grid.Row="10" Style="{StaticResource Label}" Text="Battery" />
+                                <TextBlock Grid.Row="10" Grid.Column="1" Style="{StaticResource Value}">
+                                    <Run Text="{Binding PrevBatteryLevel, Mode=OneWay, StringFormat={}{0} %, TargetNullValue=?}" /><Run Text=" → " /><Run Text="{Binding BatteryLevel, Mode=OneWay, StringFormat={}{0} %, TargetNullValue=–}" />
+                                </TextBlock>
+                                <TextBlock Grid.Row="11" Style="{StaticResource Label}" Text="Range at end" />
+                                <TextBlock Grid.Row="11" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding AutonomyKm, StringFormat={}{0} km, TargetNullValue=–}" />
+                                <TextBlock Grid.Row="12" Style="{StaticResource Label}" Text="Start position" />
+                                <TextBlock Grid.Row="12" Grid.Column="1" Style="{StaticResource Value}">
+                                    <Run Text="{Binding StartLat, Mode=OneWay, StringFormat={}{0:0.00000}, TargetNullValue=–}" /><Run Text=", " /><Run Text="{Binding StartLon, Mode=OneWay, StringFormat={}{0:0.00000}, TargetNullValue=–}" />
+                                </TextBlock>
+                                <TextBlock Grid.Row="13" Style="{StaticResource Label}" Text="End position" />
+                                <TextBlock Grid.Row="13" Grid.Column="1" Style="{StaticResource Value}">
+                                    <Run Text="{Binding EndLat, Mode=OneWay, StringFormat={}{0:0.00000}, TargetNullValue=–}" /><Run Text=", " /><Run Text="{Binding EndLon, Mode=OneWay, StringFormat={}{0:0.00000}, TargetNullValue=–}" />
+                                </TextBlock>
+                                <TextBlock Grid.Row="14" Style="{StaticResource Label}" Text="Category" />
+                                <TextBlock Grid.Row="14" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding Category}" />
+                                <TextBlock Grid.Row="15" Style="{StaticResource Label}" Text="Trip id" />
+                                <TextBlock Grid.Row="15" Grid.Column="1" Style="{StaticResource Value}">
+                                    <Run Text="{Binding IdPims, Mode=OneWay}" /><Run Text="  (source " /><Run Text="{Binding Source, Mode=OneWay}" /><Run Text=")" />
+                                </TextBlock>
+                            </Grid>
+
+                            <Border Background="#FFFDECEC" BorderBrush="#FFE57373" BorderThickness="1" CornerRadius="4"
+                                    Padding="10,6" Margin="0,10,0,0" Visibility="{Binding HasIssues, Converter={StaticResource BoolVis}}">
+                                <StackPanel>
+                                    <TextBlock Text="Data errors in this trip" FontWeight="SemiBold" />
+                                    <ItemsControl ItemsSource="{Binding Issues}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate><TextBlock Text="{Binding StringFormat=• {0}}" TextWrapping="Wrap" /></DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource WarnBg}" BorderBrush="{StaticResource WarnBorder}" BorderThickness="1" CornerRadius="4"
+                                    Padding="10,6" Margin="0,10,0,0" Visibility="{Binding HasGap, Converter={StaticResource BoolVis}}">
+                                <TextBlock TextWrapping="Wrap">
+                                    <Run Text="Unrecorded driving before this trip: " FontWeight="SemiBold" /><Run Text="{Binding GapKmBefore, Mode=OneWay, StringFormat={}{0:N1} km}" FontWeight="SemiBold" />
+                                    <LineBreak /><Run Text="The previous trip ended at " /><Run Text="{Binding PrevEndMileage, Mode=OneWay, StringFormat={}{0:N1} km}" /><Run Text=" on the odometer, but this one starts at " /><Run Text="{Binding StartMileage, Mode=OneWay, StringFormat={}{0:N1} km}" /><Run Text=". Estimated energy for it: " /><Run Text="{Binding GapEstimatedKWh, Mode=OneWay, StringFormat=~{0:N2} kWh, TargetNullValue=unknown}" /><Run Text="." />
+                                </TextBlock>
+                            </Border>
+                            <Border Background="{StaticResource WarnBg}" BorderBrush="{StaticResource WarnBorder}" BorderThickness="1" CornerRadius="4"
+                                    Padding="10,6" Margin="0,10,0,0" Visibility="{Binding IsEstimated, Converter={StaticResource BoolVis}}">
+                                <TextBlock TextWrapping="Wrap">
+                                    <Run Text="Energy is estimated. " FontWeight="SemiBold" /><Run Text="The car did not report energy for this trip, so it is worked out from the battery dropping " /><Run Text="{Binding PrevBatteryLevel, Mode=OneWay, StringFormat={}{0} %}" /><Run Text=" → " /><Run Text="{Binding BatteryLevel, Mode=OneWay, StringFormat={}{0} %}" /><Run Text=" since the previous trip. Battery % is in whole percent (about 0,5 kWh each), so short trips are rough." />
+                                </TextBlock>
+                            </Border>
+
+                            <TextBlock Margin="0,10,0,0">
+                                <Hyperlink Click="OpenMap_Click">Show route on OpenStreetMap</Hyperlink>
+                            </TextBlock>
+
+                            <Expander Header="Raw JSON from the export" Margin="0,12,0,0">
+                                <TextBox Text="{Binding RawJson, Mode=OneWay, Converter={x:Static local:PrettyJsonConverter.Instance}}" IsReadOnly="True"
+                                         FontFamily="Consolas" FontSize="11" TextWrapping="NoWrap"
+                                         HorizontalScrollBarVisibility="Auto" MaxHeight="400" VerticalScrollBarVisibility="Auto" />
+                            </Expander>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>

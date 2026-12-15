@@ -1,0 +1,46 @@
+# Etrip Analyzer
+
+A Windows app (.NET 10, WPF) that reads the trip export from the MyPeugeot app – the Stellantis
+`*.myp.json` format – stores the trips in a local SQLite database and shows what they add up to:
+distance, energy and **km per kWh** per trip, per day, week, month and year.
+
+Made for a Peugeot E-2008, but any Stellantis EV export in the same format should work.
+
+## Features
+
+- **Import** a `.myp.json` export, or let the app pick the newest one in your Downloads folder.
+  Re-importing a newer export updates the trips you already have instead of duplicating them.
+- **Trip list** with departure and arrival times, from/to, distance, driving time, kWh, km/kWh,
+  average speed and battery %; a **details pane** with addresses, odometer, coordinates, a route link
+  to OpenStreetMap and the raw export data.
+- **Filters**: period presets or your own dates, minimum distance, address search.
+- **Summary cards** for the selection: trips, distance, energy, efficiency, driving time, average trip,
+  estimated cost (enter your price per kWh) and the longest / best / worst trips.
+- **Summary by period** (day, week, month, year) and a **chart** of km/kWh per month.
+- **Data checks**, because the export is not always complete:
+  - *Gaps* – odometer kilometres between one trip's end and the next trip's start, i.e. driving the car
+    never logged as a trip.
+  - *Estimates* – for trips where the car reported 0 Wh or nothing, energy is estimated from the drop in
+    battery % since the previous trip, using the kWh per 100 % worked out from the trips that do report
+    energy. Estimates are marked with `~` and kept apart from the reported figures.
+  - *Errors* – trips with no or implausible energy figures, or no position, are marked and can be hidden.
+
+## Notes on the export format
+
+- Energy (`otherEnergyConsumption`) is in Wh per trip; battery level (`otherEnergyLevel`) is the % at the
+  end of the trip.
+- Timestamps are written with a `Z` but are the car's local wall-clock time, not UTC.
+- The MyPeugeot CSV export holds the same trips but lacks battery %, start odometer, most coordinates and
+  the trip ids, so it cannot replace the JSON.
+
+## Build and run
+
+```powershell
+dotnet run --project src/EtripAnalyzer
+```
+
+The database is kept in `Documents\EtripAnalyzer\trips.db`.
+
+## Licence
+
+MIT – see [LICENSE](LICENSE).
