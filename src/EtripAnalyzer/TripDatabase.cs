@@ -17,12 +17,59 @@ public sealed class TripDatabase
         _connectionString = new SqliteConnectionStringBuilder { DataSource = path }.ToString();
         EnsureSchema();
         MigrateWallClockTimes();
+        AddStreetColumns();
     }
 
     /// <summary>
     /// Databases filled before version 1.1 stored the export's times as if they were UTC. They are local
     /// wall-clock times (see <see cref="MypImporter.WallClockToUtc"/>), so shift the stored values once.
     /// </summary>
+    /// <summary>Version 1.3 stores street names on their own; add the columns and fill them from the stored export JSON.</summary>
+    void AddStreetColumns()
+    {
+        using var c = Open();
+        var cols = new HashSet<string>();
+        using (var q = c.CreateCommand())
+        {
+            q.CommandText = "PRAGMA table_info(trips)";
+            using var r = q.ExecuteReader();
+            while (r.Read()) cols.Add(r.GetString(1));
+        }
+        if (cols.Contains("start_street")) return;
+
+        using var tx = c.BeginTransaction();
+        using (var a = c.CreateCommand())
+        {
+            a.Transaction = tx;
+            a.CommandText = "ALTER TABLE trips ADD COLUMN start_street TEXT; ALTER TABLE trips ADD COLUMN end_street TEXT;";
+            a.ExecuteNonQuery();
+        }
+        var rows = new List<(string Vin, long Id, string Raw)>();
+        using (var q = c.CreateCommand())
+        {
+            q.Transaction = tx;
+            q.CommandText = "SELECT vin, id_pims, raw_json FROM trips";
+            using var r = q.ExecuteReader();
+            while (r.Read()) rows.Add((r.GetString(0), r.GetInt64(1), r.IsDBNull(2) ? "" : r.GetString(2)));
+        }
+        using (var u = c.CreateCommand())
+        {
+            u.Transaction = tx;
+            u.CommandText = "UPDATE trips SET start_street = $s, end_street = $e WHERE vin = $v AND id_pims = $i";
+            var ps = u.Parameters.Add(new SqliteParameter { ParameterName = "$s" });
+            var pe = u.Parameters.Add(new SqliteParameter { ParameterName = "$e" });
+            var pv = u.Parameters.Add(new SqliteParameter { ParameterName = "$v" });
+            var pi = u.Parameters.Add(new SqliteParameter { ParameterName = "$i" });
+            foreach (var row in rows)
+            {
+                var (s, e) = MypImporter.StreetsFromRaw(row.Raw);
+                ps.Value = s; pe.Value = e; pv.Value = row.Vin; pi.Value = row.Id;
+                u.ExecuteNonQuery();
+            }
+        }
+        tx.Commit();
+    }
+
     void MigrateWallClockTimes()
     {
         const string key = "TimesAreWallClock";
@@ -156,9 +203,9 @@ public sealed class TripDatabase
         cmd.CommandText = """
             INSERT INTO trips (vin, id_pims, start_utc, end_utc, distance_km, travel_time_s, energy_wh, battery_level,
                 autonomy_km, energy_type, start_mileage, end_mileage, start_lat, start_lon, end_lat, end_lon,
-                start_address, start_city, end_address, end_city, category, source, price_electric, raw_json)
+                start_address, start_city, end_address, end_city, category, source, price_electric, raw_json, start_street, end_street)
             VALUES ($vin, $id, $start, $end, $dist, $time, $wh, $bat, $aut, $etype, $sm, $em, $slat, $slon, $elat, $elon,
-                $saddr, $scity, $eaddr, $ecity, $cat, $src, $price, $raw)
+                $saddr, $scity, $eaddr, $ecity, $cat, $src, $price, $raw, $sstreet, $estreet)
             ON CONFLICT (vin, id_pims) DO UPDATE SET
                 start_utc=excluded.start_utc, end_utc=excluded.end_utc, distance_km=excluded.distance_km,
                 travel_time_s=excluded.travel_time_s, energy_wh=excluded.energy_wh, battery_level=excluded.battery_level,
@@ -167,10 +214,10 @@ public sealed class TripDatabase
                 end_lat=excluded.end_lat, end_lon=excluded.end_lon, start_address=excluded.start_address,
                 start_city=excluded.start_city, end_address=excluded.end_address, end_city=excluded.end_city,
                 category=excluded.category, source=excluded.source, price_electric=excluded.price_electric,
-                raw_json=excluded.raw_json;
+                raw_json=excluded.raw_json, start_street=excluded.start_street, end_street=excluded.end_street;
             """;
         string[] names = ["$vin", "$id", "$start", "$end", "$dist", "$time", "$wh", "$bat", "$aut", "$etype", "$sm", "$em",
-            "$slat", "$slon", "$elat", "$elon", "$saddr", "$scity", "$eaddr", "$ecity", "$cat", "$src", "$price", "$raw"];
+            "$slat", "$slon", "$elat", "$elon", "$saddr", "$scity", "$eaddr", "$ecity", "$cat", "$src", "$price", "$raw", "$sstreet", "$estreet"];
         var p = names.ToDictionary(n => n, n => cmd.Parameters.Add(new SqliteParameter { ParameterName = n }));
 
         int added = 0, updated = 0;
@@ -200,6 +247,8 @@ public sealed class TripDatabase
             p["$src"].Value = t.Source;
             p["$price"].Value = Db(t.PriceElectric);
             p["$raw"].Value = t.RawJson;
+            p["$sstreet"].Value = t.StartStreet;
+            p["$estreet"].Value = t.EndStreet;
             cmd.ExecuteNonQuery();
             if (existing.Contains((t.Vin, t.IdPims))) updated++; else added++;
         }
@@ -225,7 +274,7 @@ public sealed class TripDatabase
         cmd.CommandText = """
             SELECT vin, id_pims, start_utc, end_utc, distance_km, travel_time_s, energy_wh, battery_level, autonomy_km,
                    energy_type, start_mileage, end_mileage, start_lat, start_lon, end_lat, end_lon, start_address,
-                   start_city, end_address, end_city, category, source, price_electric, raw_json
+                   start_city, end_address, end_city, category, source, price_electric, raw_json, start_street, end_street
             FROM trips ORDER BY start_utc DESC
             """;
         using var r = cmd.ExecuteReader();
@@ -258,6 +307,8 @@ public sealed class TripDatabase
                 Source = NStr(r, 21),
                 PriceElectric = NDouble(r, 22),
                 RawJson = NStr(r, 23),
+                StartStreet = NStr(r, 24),
+                EndStreet = NStr(r, 25),
             });
         }
         return list;

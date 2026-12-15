@@ -30,6 +30,9 @@ public sealed class Trip
 
     public string StartAddress { get; init; } = "";
     public string StartCity { get; init; } = "";
+    /// <summary>Street name only, without house number ("street" in the export).</summary>
+    public string StartStreet { get; init; } = "";
+    public string EndStreet { get; init; } = "";
     public string EndAddress { get; init; } = "";
     public string EndCity { get; init; } = "";
 
@@ -122,14 +125,15 @@ public sealed class Trip
         return list;
     }
 
-    /// <summary>Full street address of the start, falling back to the city, then to coordinates.</summary>
-    public string From => Describe(StartAddress, StartCity, StartLat, StartLon);
-    public string To => Describe(EndAddress, EndCity, EndLat, EndLon);
+    /// <summary>"Street, City" for the start; whichever part exists, else the full address, else coordinates.</summary>
+    public string From => Describe(StartStreet, StartCity, StartAddress, StartLat, StartLon);
+    public string To => Describe(EndStreet, EndCity, EndAddress, EndLat, EndLon);
 
-    static string Describe(string address, string city, double? lat, double? lon)
+    static string Describe(string street, string city, string address, double? lat, double? lon)
     {
+        var parts = new[] { street, city }.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim()).ToArray();
+        if (parts.Length > 0) return string.Join(", ", parts);
         if (!string.IsNullOrWhiteSpace(address)) return address.Trim();
-        if (!string.IsNullOrWhiteSpace(city)) return city;
         return lat is { } la && lon is { } lo ? FormattableString.Invariant($"{la:0.0000}, {lo:0.0000}") : "–";
     }
 }
