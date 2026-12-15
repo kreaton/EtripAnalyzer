@@ -67,8 +67,8 @@ public static class MypImporter
                     EndLon = Dbl(end, "longitude"),
                     StartAddress = Str(start, "address").Trim(),
                     StartCity = Str(start, "city"),
-                    StartStreet = Str(start, "street").Trim(),
-                    EndStreet = Str(end, "street").Trim(),
+                    StartStreet = StreetWithNumber(start),
+                    EndStreet = StreetWithNumber(end),
                     EndAddress = Str(end, "address").Trim(),
                     EndCity = Str(end, "city"),
                     Category = Str(t, "categoryLabel"),
@@ -83,15 +83,23 @@ public static class MypImporter
         return trips;
     }
 
-    /// <summary>Start and end street names from one trip's raw export JSON (used to fill older databases).</summary>
+    /// <summary>Start and end "street number" from one trip's raw export JSON (used to fill older databases).</summary>
     public static (string Start, string End) StreetsFromRaw(string rawTrip)
     {
         try
         {
             using var doc = JsonDocument.Parse(rawTrip);
-            return (Str(Obj(doc.RootElement, "start"), "street").Trim(), Str(Obj(doc.RootElement, "end"), "street").Trim());
+            return (StreetWithNumber(Obj(doc.RootElement, "start")), StreetWithNumber(Obj(doc.RootElement, "end")));
         }
         catch (JsonException) { return ("", ""); }
+    }
+
+    /// <summary>Street name followed by the house number, Danish style ("Hindhøjen 13"); either part may be missing.</summary>
+    static string StreetWithNumber(JsonElement? place)
+    {
+        var street = Str(place, "street").Trim();
+        var number = Str(place, "streetNumber").Trim();
+        return street.Length == 0 ? "" : number.Length == 0 ? street : $"{street} {number}";
     }
 
     static JsonElement? Obj(JsonElement e, string name) =>

@@ -18,6 +18,7 @@ public sealed class TripDatabase
         EnsureSchema();
         MigrateWallClockTimes();
         AddStreetColumns();
+        FillStreets("StreetsWithNumbers");
     }
 
     /// <summary>
@@ -37,13 +38,20 @@ public sealed class TripDatabase
         }
         if (cols.Contains("start_street")) return;
 
+        using var a = c.CreateCommand();
+        a.CommandText = "ALTER TABLE trips ADD COLUMN start_street TEXT; ALTER TABLE trips ADD COLUMN end_street TEXT;";
+        a.ExecuteNonQuery();
+    }
+
+    /// <summary>
+    /// Fills the street columns from the stored export JSON once per format change (marked by <paramref name="doneKey"/>):
+    /// version 1.3 stored the street name alone, 1.4 adds the house number.
+    /// </summary>
+    void FillStreets(string doneKey)
+    {
+        if (GetSetting(doneKey) == "1") return;
+        using var c = Open();
         using var tx = c.BeginTransaction();
-        using (var a = c.CreateCommand())
-        {
-            a.Transaction = tx;
-            a.CommandText = "ALTER TABLE trips ADD COLUMN start_street TEXT; ALTER TABLE trips ADD COLUMN end_street TEXT;";
-            a.ExecuteNonQuery();
-        }
         var rows = new List<(string Vin, long Id, string Raw)>();
         using (var q = c.CreateCommand())
         {
@@ -66,6 +74,13 @@ public sealed class TripDatabase
                 ps.Value = s; pe.Value = e; pv.Value = row.Vin; pi.Value = row.Id;
                 u.ExecuteNonQuery();
             }
+        }
+        using (var k = c.CreateCommand())
+        {
+            k.Transaction = tx;
+            k.CommandText = "INSERT INTO settings (key, value) VALUES ($k, '1') ON CONFLICT(key) DO UPDATE SET value = '1'";
+            k.Parameters.AddWithValue("$k", doneKey);
+            k.ExecuteNonQuery();
         }
         tx.Commit();
     }

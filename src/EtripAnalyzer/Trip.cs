@@ -30,7 +30,7 @@ public sealed class Trip
 
     public string StartAddress { get; init; } = "";
     public string StartCity { get; init; } = "";
-    /// <summary>Street name only, without house number ("street" in the export).</summary>
+    /// <summary>Street name and house number ("street" and "streetNumber" in the export), e.g. "Hindhøjen 13".</summary>
     public string StartStreet { get; init; } = "";
     public string EndStreet { get; init; } = "";
     public string EndAddress { get; init; } = "";
