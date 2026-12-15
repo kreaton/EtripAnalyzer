@@ -51,6 +51,8 @@
                 <TextBox Text="{Binding MinKm, UpdateSourceTrigger=PropertyChanged, Delay=300}" Width="50" Margin="0,0,16,0" VerticalContentAlignment="Center" />
                 <TextBlock Text="Search address" VerticalAlignment="Center" Margin="0,0,6,0" />
                 <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" Width="180" VerticalContentAlignment="Center" Margin="0,0,16,0" />
+                <Button Content="About…" Padding="10,3" Margin="0,0,16,0" Click="About_Click"
+                        ToolTip="Version, updates and credits" />
                 <CheckBox IsChecked="{Binding HideErrors}" VerticalAlignment="Center" Margin="0,0,16,0"
                           ToolTip="Leave out trips with no or implausible energy figure, no position or no battery level. They are also left out of all totals.">
                     <TextBlock><Run Text="Hide trips with errors (" /><Run Text="{Binding ErrorCount, Mode=OneWay}" /><Run Text=")" /></TextBlock>

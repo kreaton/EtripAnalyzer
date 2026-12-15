@@ -17,6 +17,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         _vm = new MainViewModel(new TripDatabase(TripDatabase.DefaultPath));
         DataContext = _vm;
+        Title = $"Etrip Analyzer {BuildInfo.Version}";
         Loaded += OnLoaded;
     }
 
@@ -34,6 +35,8 @@ public partial class MainWindow : Window
             MessageBox.Show(this, ex.Message, "Could not load trips", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
+
+    void About_Click(object sender, RoutedEventArgs e) => new AboutWindow(_vm.DatabasePath) { Owner = this }.ShowDialog();
 
     void Import_Click(object sender, RoutedEventArgs e)
     {
