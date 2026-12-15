@@ -485,3 +485,7 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Velopack packaging output (BuildRelease.ps1)
+src/EtripAnalyzer/Releases/
+src/EtripAnalyzer/publish/

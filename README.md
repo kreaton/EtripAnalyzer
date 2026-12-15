@@ -33,6 +33,14 @@ Made for a Peugeot E-2008, but any Stellantis EV export in the same format shoul
 - The MyPeugeot CSV export holds the same trips but lacks battery %, start odometer, most coordinates and
   the trip ids, so it cannot replace the JSON.
 
+## Install
+
+Download **EtripAnalyzer-win-Setup.exe** from the [latest release](https://github.com/kreaton/EtripAnalyzer/releases/latest)
+and run it. It installs for your user only (no admin rights) and adds the .NET 10 Desktop Runtime if it is
+missing. The app checks for a new version when it starts and installs it after you close it.
+
+Every push to `main` builds and publishes a new release (`.github/workflows/release.yml`).
+
 ## Build and run
 
 ```powershell
