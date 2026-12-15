@@ -4,7 +4,7 @@
         xmlns:local="clr-namespace:EtripAnalyzer"
         Title="Etrip Analyzer" Icon="app.ico" Height="900" Width="1500" MinHeight="600" MinWidth="1000"
         WindowStartupLocation="CenterScreen" Background="{StaticResource PanelBg}"
-        FontFamily="Segoe UI" FontSize="13">
+        FontFamily="Segoe UI" FontSize="13" AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolVis" />
         <local:InverseBoolToVisibilityConverter x:Key="InvBoolVis" />
@@ -29,9 +29,10 @@
         <!-- Toolbar and filters -->
         <Border DockPanel.Dock="Top" Background="White" BorderBrush="{StaticResource Border}" BorderThickness="0,0,0,1" Padding="10,8">
             <WrapPanel VerticalAlignment="Center">
-                <Button Content="Import .myp.json…" Padding="10,3" Margin="0,0,6,0" Click="Import_Click" />
-                <Button Content="Import newest export" Padding="10,3" Margin="0,0,16,0" Click="ImportDefault_Click"
-                        ToolTip="Imports the newest *.myp.json in your Downloads folder or one of its subfolders" />
+                <Button Content="Import…" Padding="10,3" Margin="0,0,6,0" Click="Import_Click"
+                        ToolTip="Import a MyPeugeot trip export (*.myp) from any folder. You can also drop the file onto the window." />
+                <Button Content="Re-import last file" Padding="10,3" Margin="0,0,16,0" Click="ReimportLast_Click"
+                        IsEnabled="{Binding HasLastImportFile}" ToolTip="{Binding LastImportFile}" ToolTipService.ShowOnDisabled="True" />
 
                 <TextBlock Text="Period" VerticalAlignment="Center" Margin="0,0,6,0" />
                 <ComboBox ItemsSource="{Binding Presets}" SelectedValue="{Binding Preset}" SelectedValuePath="Key" DisplayMemberPath="Value" Width="110" Margin="0,0,10,0" />

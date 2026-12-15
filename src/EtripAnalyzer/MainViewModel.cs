@@ -9,27 +9,6 @@ public enum RangePreset { AllTime, Last7Days, Last30Days, ThisMonth, LastMonth, 
 
 public sealed class MainViewModel : INotifyPropertyChanged
 {
-    public static string DownloadsFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-
-    /// <summary>The newest MyPeugeot export (*.myp.json) in Downloads or one of its direct subfolders, or null.</summary>
-    public static string? FindNewestExport()
-    {
-        var root = DownloadsFolder;
-        if (!Directory.Exists(root)) return null;
-        var folders = new[] { root }.Concat(SafeDirs(root));
-        return folders
-            .SelectMany(d => { try { return Directory.EnumerateFiles(d, "*.myp.json"); } catch (IOException) { return []; } catch (UnauthorizedAccessException) { return []; } })
-            .OrderByDescending(File.GetLastWriteTimeUtc)
-            .FirstOrDefault();
-
-        static IEnumerable<string> SafeDirs(string d)
-        {
-            try { return Directory.GetDirectories(d); }
-            catch (IOException) { return []; }
-            catch (UnauthorizedAccessException) { return []; }
-        }
-    }
-
     readonly TripDatabase _db;
     List<Trip> _all = [];
     bool _suppress;
@@ -55,6 +34,15 @@ public sealed class MainViewModel : INotifyPropertyChanged
     // ---- Data ----
 
     public string DatabasePath => _db.Path;
+
+    string? _lastImportFile;
+    /// <summary>Full path of the most recently imported export, for "Re-import last file".</summary>
+    public string? LastImportFile
+    {
+        get => _lastImportFile;
+        private set { if (Set(ref _lastImportFile, value)) Raise(nameof(HasLastImportFile)); }
+    }
+    public bool HasLastImportFile => _lastImportFile is not null;
 
     TripAnalysis.Calibration _calibration = new(TripAnalysis.FallbackKWhPerFullBattery, 0, true);
     /// <summary>kWh per 100 % battery, worked out from trips that report energy; used for the estimates.</summary>
@@ -188,7 +176,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         Vin = string.Join(", ", _all.Select(t => t.Vin).Where(v => v.Length > 0).Distinct());
         AllStats = TripStats.Compute(_all);
         ApplyPreset();
-        Status = _db.LastImportInfo() ?? "No trips imported yet. Use Import to read a MyPeugeot .myp.json export.";
+        LastImportFile = _db.LastImportFile();
+        Status = _db.LastImportInfo() ?? "No trips imported yet. Use Import, or drop a MyPeugeot .myp export onto the window.";
     }
 
     public string Import(string file)

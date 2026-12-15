@@ -25,9 +25,9 @@ public partial class MainWindow : Window
         try
         {
             _vm.Load();
-            // First start: fill the database from the known export so there is something to look at.
-            if (_vm.AllStats.Count == 0 && MainViewModel.FindNewestExport() is { } newest)
-                _vm.Import(newest);
+            // A file passed on the command line ("Open with", or dropped on the exe) is imported straight away.
+            foreach (var arg in Environment.GetCommandLineArgs().Skip(1))
+                if (File.Exists(arg)) RunImport(arg);
         }
         catch (Exception ex)
         {
@@ -40,21 +40,35 @@ public partial class MainWindow : Window
         var dlg = new OpenFileDialog
         {
             Title = "Import MyPeugeot trip export",
-            Filter = "MyPeugeot export (*.myp.json;*.json)|*.myp.json;*.json|All files (*.*)|*.*",
+            Filter = "MyPeugeot export (*.myp;*.myp.json;*.json)|*.myp;*.myp.json;*.json|All files (*.*)|*.*",
         };
-        var dir = Path.GetDirectoryName(MainViewModel.FindNewestExport()) ?? MainViewModel.DownloadsFolder;
+        // Start where the last export came from; any folder can be picked.
+        var dir = Path.GetDirectoryName(_vm.LastImportFile);
         if (dir is not null && Directory.Exists(dir)) dlg.InitialDirectory = dir;
         if (dlg.ShowDialog(this) == true) RunImport(dlg.FileName);
     }
 
-    void ImportDefault_Click(object sender, RoutedEventArgs e)
+    void Window_DragOver(object sender, DragEventArgs e)
     {
-        if (MainViewModel.FindNewestExport() is not { } newest)
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    void Window_Drop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } files)
+            foreach (var f in files) RunImport(f);
+    }
+
+    void ReimportLast_Click(object sender, RoutedEventArgs e)
+    {
+        if (_vm.LastImportFile is not { } last) return;
+        if (!File.Exists(last))
         {
-            MessageBox.Show(this, $"No *.myp.json export found in\n{MainViewModel.DownloadsFolder}\nor its subfolders.", "Import", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, $"The last imported file is no longer there:\n{last}\n\nUse Import to pick the export.", "Re-import", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        RunImport(newest);
+        RunImport(last);
     }
 
     void RunImport(string file)

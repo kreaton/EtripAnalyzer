@@ -11,8 +11,19 @@ public static class MypImporter
 {
     public static List<Trip> Read(string path)
     {
+        // The file name does not matter (the app writes *.myp, *.myp.json or anything else): only the content is checked.
         using var stream = File.OpenRead(path);
-        using var doc = JsonDocument.Parse(stream, new JsonDocumentOptions { AllowTrailingCommas = true });
+        JsonDocument doc;
+        try
+        {
+            doc = JsonDocument.Parse(stream, new JsonDocumentOptions { AllowTrailingCommas = true });
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException($"{Path.GetFileName(path)} is not a MyPeugeot trip export (it is not JSON: {ex.Message})", ex);
+        }
+        using var _ = doc;
+        bool sawTripList = false;
 
         var trips = new List<Trip>();
         var root = doc.RootElement;
@@ -23,8 +34,9 @@ public static class MypImporter
         foreach (var vehicle in vehicles)
         {
             string vin = Str(vehicle, "vin");
-            if (!vehicle.TryGetProperty("trips", out var list) || list.ValueKind != JsonValueKind.Array)
+            if (vehicle.ValueKind != JsonValueKind.Object || !vehicle.TryGetProperty("trips", out var list) || list.ValueKind != JsonValueKind.Array)
                 continue;
+            sawTripList = true;
 
             foreach (var t in list.EnumerateArray())
             {
@@ -64,6 +76,8 @@ public static class MypImporter
                 });
             }
         }
+        if (!sawTripList)
+            throw new InvalidDataException($"{Path.GetFileName(path)} is not a MyPeugeot trip export: it has no \"trips\" list.");
         return trips;
     }
 

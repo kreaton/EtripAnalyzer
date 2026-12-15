@@ -1,15 +1,15 @@
 # Etrip Analyzer
 
 A Windows app (.NET 10, WPF) that reads the trip export from the MyPeugeot app – the Stellantis
-`*.myp.json` format – stores the trips in a local SQLite database and shows what they add up to:
+`*.myp` format – stores the trips in a local SQLite database and shows what they add up to:
 distance, energy and **km per kWh** per trip, per day, week, month and year.
 
 Made for a Peugeot E-2008, but any Stellantis EV export in the same format should work.
 
 ## Features
 
-- **Import** a `.myp.json` export, or let the app pick the newest one in your Downloads folder.
-  Re-importing a newer export updates the trips you already have instead of duplicating them.
+- **Import** a MyPeugeot export (`*.myp`, also `*.myp.json` or `*.json`) from any folder, or drop it onto
+  the window. Re-importing a newer export updates the trips you already have instead of duplicating them.
 - **Trip list** with departure and arrival times, from/to, distance, driving time, kWh, km/kWh,
   average speed and battery %; a **details pane** with addresses, odometer, coordinates, a route link
   to OpenStreetMap and the raw export data.

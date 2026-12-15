@@ -263,6 +263,14 @@ public sealed class TripDatabase
         return list;
     }
 
+    public string? LastImportFile()
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT file FROM imports ORDER BY id DESC LIMIT 1";
+        return cmd.ExecuteScalar() as string;
+    }
+
     public string? LastImportInfo()
     {
         using var c = Open();
