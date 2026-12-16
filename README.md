@@ -29,6 +29,25 @@ Made for a Peugeot E-2008, but any Stellantis EV export in the same format shoul
     energy. Estimates are marked with `~` and kept apart from the reported figures.
   - *Errors* – trips with no or implausible energy figures, or no position, are marked and can be hidden.
 
+## Getting the data out of MyPeugeot
+
+1. In the MyPeugeot app, open the **Driving** tab (*Kørsel*) and tap the **download** icon at the top.
+2. On the driving data screen (*Kørselsdata*), under **See your driving data on another smartphone**
+   (*Se dine kørselsdata på en anden smartphone*), tap **Export** (*Eksporter*).
+3. The app creates a `*.myp` file and offers to share it: e-mail it to yourself, save it on the PC and
+   import it in Etrip Analyzer (or drop it onto the window).
+
+Don't use **Export your driving data** (*Eksporter dine kørselsdata*) at the top of that screen: that is
+the Excel/CSV export, which lacks data the app needs (see below).
+
+<p>
+  <img src="docs/IMG_9894.PNG" alt="MyPeugeot: the Driving tab, with the download icon at the top" width="280">
+  &nbsp;
+  <img src="docs/IMG_9895.PNG" alt="MyPeugeot: the driving data screen, with Export under 'See your driving data on another smartphone'" width="280">
+</p>
+
+<sub>Screenshots from the Danish version of the app.</sub>
+
 ## Notes on the export format
 
 - Energy (`otherEnergyConsumption`) is in Wh per trip; battery level (`otherEnergyLevel`) is the % at the
