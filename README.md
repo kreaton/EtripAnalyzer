@@ -1,3 +1,5 @@
+<img src="docs/logo.png" alt="Etrip Analyzer logo" width="96" align="right">
+
 # Etrip Analyzer
 
 A Windows app (.NET 10, WPF) that reads the trip export from the MyPeugeot app – the Stellantis
