@@ -94,7 +94,7 @@ public static class MypImporter
         catch (JsonException) { return ("", ""); }
     }
 
-    /// <summary>Street name followed by the house number, Danish style ("Hindhøjen 13"); either part may be missing.</summary>
+    /// <summary>Street name followed by the house number, Danish style ("Søndergade 13"); either part may be missing.</summary>
     static string StreetWithNumber(JsonElement? place)
     {
         var street = Str(place, "street").Trim();
