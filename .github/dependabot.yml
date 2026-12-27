@@ -4,6 +4,7 @@ updates:
   - package-ecosystem: "nuget"
     directories:
       - "/src/EtripAnalyzer"
+      - "/tests/EtripAnalyzer.Tests"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5

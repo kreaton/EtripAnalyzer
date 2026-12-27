@@ -33,9 +33,9 @@ public static class MypImporter
 
         foreach (var vehicle in vehicles)
         {
-            string vin = Str(vehicle, "vin");
             if (vehicle.ValueKind != JsonValueKind.Object || !vehicle.TryGetProperty("trips", out var list) || list.ValueKind != JsonValueKind.Array)
                 continue;
+            string vin = Str(vehicle, "vin");
             sawTripList = true;
 
             foreach (var t in list.EnumerateArray())
